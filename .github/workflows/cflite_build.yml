@@ -1,0 +1,22 @@
+# Sanity-build the fuzzers on every push, so you catch a broken build.sh
+# immediately instead of discovering it when a scheduled batch silently fails.
+name: ClusterFuzzLite build check
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions: read-all
+jobs:
+  BuildCheck:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [address, undefined]
+    steps:
+      - name: Build Fuzzers (${{ matrix.sanitizer }})
+        uses: google/clusterfuzzlite/actions/build_fuzzers@v1
+        with:
+          language: c
+          sanitizer: ${{ matrix.sanitizer }}
+          bad-build-check: true

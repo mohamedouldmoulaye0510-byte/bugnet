@@ -1,0 +1,39 @@
+# The "24/7 net": scheduled cloud fuzzing on GitHub's runners. No machine of
+# yours stays on. GitHub Actions caps a single job at 6 hours, so continuous
+# fuzzing is done as repeated scheduled batches that resume from a saved corpus.
+name: ClusterFuzzLite batch fuzzing
+on:
+  schedule:
+    # Every 6 hours. Four batches a day ~= round-the-clock coverage.
+    - cron: '0 */6 * * *'
+  workflow_dispatch:        # lets you trigger a run by hand from the Actions tab
+permissions: read-all
+jobs:
+  BatchFuzzing:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [address, undefined]
+    steps:
+      - name: Build Fuzzers (${{ matrix.sanitizer }})
+        id: build
+        uses: google/clusterfuzzlite/actions/build_fuzzers@v1
+        with:
+          language: c
+          sanitizer: ${{ matrix.sanitizer }}
+      - name: Run Fuzzers (${{ matrix.sanitizer }})
+        id: run
+        uses: google/clusterfuzzlite/actions/run_fuzzers@v1
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          fuzz-seconds: 18000          # 5 hours; leaves headroom under the 6h cap
+          mode: 'batch'
+          sanitizer: ${{ matrix.sanitizer }}
+          # ---- Corpus persistence (STRONGLY recommended) ----
+          # Without this, every batch starts from scratch. Create a SEPARATE
+          # empty GitHub repo for the corpus, make a classic PAT with repo
+          # scope, add it as the secret CORPUS_TOKEN, and uncomment:
+          # storage-repo: https://x-access-token:${{ secrets.CORPUS_TOKEN }}@github.com/YOUR_USER/bugnet-corpus.git
+          # storage-repo-branch: main
+          # storage-repo-branch-coverage: gh-pages
